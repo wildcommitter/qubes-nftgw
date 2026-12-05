@@ -1,0 +1,132 @@
+name: Build and publish template RPM
+
+# Push a tag like v0.2.0 to build the debian-13-nftgw template and publish the
+# RPM on a GitHub release. "Run workflow" (workflow_dispatch) builds it too, but
+# only uploads it as a workflow artifact, which is handy for testing.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: template-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TEMPLATE: debian-13-nftgw
+  # qubes-builderv2 is pinned so builds are reproducible; bump it on purpose.
+  QB_REPO: https://github.com/QubesOS/qubes-builderv2.git
+  QB_COMMIT: 12fc331b832e7384ceeba902a2af6978464857cc
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: write       # create the release
+      id-token: write       # build provenance attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # The builder copies the 20G root.img into the container fully allocated
+      # (docker cp drops sparseness): we need ~30G free. A stock runner has ~20G.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+                      /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost
+          sudo docker image prune --all --force >/dev/null
+          df -h /
+
+      - name: Install builder dependencies
+        run: |
+          sudo apt-get update -q
+          # Host side only: git + gpg verify the signed builder-debian tag, the
+          # Python libs run qb. Docker itself is already on the runner.
+          sudo apt-get install -y -q --no-install-recommends \
+            git gpg python3-click python3-dateutil python3-docker python3-lxml \
+            python3-packaging python3-pathspec python3-setuptools python3-yaml \
+            file rpm
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/go.mod
+          cache-dependency-path: src/go.sum
+
+      - name: Set nftgw version from the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: echo "${GITHUB_REF_NAME#v}" > src/VERSION
+
+      - name: Check out qubes-builderv2 (pinned)
+        run: |
+          git clone --quiet "$QB_REPO" qubes-builderv2
+          git -C qubes-builderv2 checkout --quiet "$QB_COMMIT"
+          git -C qubes-builderv2 log --oneline -1
+
+      - name: Builder config for the docker executor
+        run: |
+          sed 's/^\(  type: \)podman$/\1docker/' builder.yml > builder-ci.yml
+          grep -q '^  type: docker$' builder-ci.yml || { echo "executor not switched"; exit 1; }
+          diff builder.yml builder-ci.yml || true
+
+      # build.sh: go vet/test/build nftgw, build the qubes-builder-fedora image
+      # from the pinned checkout, fetch + verify builder-debian, add the flavor,
+      # run the prep and build stages.
+      - name: Build template
+        env:
+          ENGINE: docker
+          BUILDER_CONF: ${{ github.workspace }}/builder-ci.yml
+        run: ./build.sh all
+
+      - name: Collect RPM
+        id: rpm
+        run: |
+          mkdir -p dist
+          find qubes-builderv2/artifacts/templates/rpm -name "qubes-template-${TEMPLATE}-*.noarch.rpm" -exec cp {} dist/ \;
+          ls dist/*.rpm >/dev/null
+          cd dist
+          sha256sum -- *.rpm > SHA256SUMS
+          cat SHA256SUMS
+          rpm -qip -- *.rpm
+          echo "file=$(basename -- ./*.rpm)" >> "$GITHUB_OUTPUT"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/*.rpm
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.TEMPLATE }}-rpm
+          path: dist/
+          compression-level: 0   # already compressed
+          retention-days: 14
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RPM: ${{ steps.rpm.outputs.file }}
+        run: |
+          cat > notes.md <<EOF
+          Qubes OS template \`${TEMPLATE}\` (Debian 13 NAT gateway with the nftgw firewall TUI), nftgw ${GITHUB_REF_NAME}.
+
+          **Verify before copying it to dom0.** In the qube where you downloaded it:
+
+          \`\`\`
+          sha256sum -c SHA256SUMS
+          gh attestation verify ${RPM} --repo ${GITHUB_REPOSITORY}
+          \`\`\`
+
+          Then install it from dom0, see the README: \`RPM_GLOB=/home/user/Downloads/${RPM} bash install-nftgw-gateway.sh <download-qube>\`
+
+          The RPM itself is not GPG-signed: \`qvm-template install --nogpgcheck\`.
+          Built from ${GITHUB_SHA} with qubes-builderv2 ${QB_COMMIT}.
+          EOF
+          gh release create "$GITHUB_REF_NAME" dist/*.rpm dist/SHA256SUMS \
+            --title "nftgw ${GITHUB_REF_NAME}" --notes-file notes.md --verify-tag

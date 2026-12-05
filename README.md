@@ -30,7 +30,8 @@ The template contains:
 | `flavor/nftgw/appmenus/` | menu entries shown for the template and its qubes (nftgw, terminal) |
 | `builder.yml` | qubes-builderv2 config: template `debian-13-nftgw` (dist trixie, flavor `nftgw`, options `minimal no-recommends`), Qubes packages from deb.qubes-os.org, podman executor |
 | `build.sh` | compiles nftgw, sets up the builder and root podman, adds the flavor to `builder-debian`, builds the template |
-| `dom0/install-nftgw-gateway.sh` | dom0: installs the RPM, creates `sys-nftgw` |
+| `dom0/install-nftgw-gateway.sh` | dom0: installs the RPM (local build or downloaded release), creates `sys-nftgw` |
+| `.github/workflows/release.yml` | CI: builds the template RPM and publishes it on a GitHub release for `v*` tags |
 | `qubes-builderv2/` | the builder checkout (created by `build.sh` if missing) |
 
 qubes-builderv2 looks up the scripts for flavor `X` in `builder-debian/template_debian/X/`. `build.sh`
@@ -91,6 +92,42 @@ The script expects the repo at `/home/user/nftgw` in the build qube. If you clon
 `REPO_DIR=/home/user/qubes-nftgw bash install-nftgw-gateway.sh <build-qube>`.
 
 The RPM is unsigned (`--nogpgcheck`). To sign it, add `sign-key` and the `sign` stage to `builder.yml`.
+
+## Releases (GitHub Actions)
+
+`.github/workflows/release.yml` builds the template on a GitHub runner and publishes it:
+
+- **Push a tag** (`git tag v0.2.0 && git push origin v0.2.0`). This builds the RPM and creates a GitHub
+  release `v0.2.0` with the RPM and a `SHA256SUMS` file. The tag also sets the nftgw version (`src/VERSION`).
+- **Actions → "Build and publish template RPM" → Run workflow** builds without releasing. The RPM is then
+  kept as a workflow artifact for 14 days.
+
+In CI, `build.sh all` runs with the Docker executor (`ENGINE=docker`, and `BUILDER_CONF` pointing to a copy
+of `builder.yml` with `type: docker`). On the runner Docker is already privileged, so the root-podman setup isn't
+needed. qubes-builderv2 is pinned to a commit (`QB_COMMIT` in the workflow), and the
+`qubes-builder-fedora` image is built from that checkout, not pulled from a registry. A build takes
+roughly 30 to 40 minutes. The job first frees about 30 GB on the runner, because the build needs about 30 GB.
+
+Every RPM gets a [build provenance attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations),
+so you can check that it was built by this workflow from this repo.
+
+### Installing a release
+
+dom0 has no network, so download the RPM and `SHA256SUMS` in some qube (`<download-qube>`) and verify them there:
+
+```bash
+sha256sum -c SHA256SUMS
+gh attestation verify qubes-template-debian-13-nftgw-*.noarch.rpm --repo wildcommitter/qubes-nftgw
+```
+
+Then get the installer into dom0 (from a clone of this repo, or the release's source archive) and point it at the download:
+
+```bash
+RPM_GLOB='/home/user/Downloads/qubes-template-debian-13-nftgw-*.noarch.rpm' \
+    bash install-nftgw-gateway.sh <download-qube> sys-nftgw sys-firewall
+```
+
+The RPM isn't GPG-signed, so the installer uses `--nogpgcheck`. The checksum and attestation are your integrity check.
 
 ## How the filtering works
 

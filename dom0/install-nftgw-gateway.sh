@@ -8,6 +8,8 @@
 #
 # Usage: bash install-nftgw-gateway.sh BUILD_QUBE [GATEWAY_NAME] [UPSTREAM_NETVM]
 #   REPO_DIR=/home/user/qubes-nftgw bash install-nftgw-gateway.sh ...   if the repo lives elsewhere
+#   RPM_GLOB=/home/user/Downloads/qubes-template-debian-13-nftgw-*.noarch.rpm \
+#       bash install-nftgw-gateway.sh <download-qube>                  RPM from a GitHub release
 set -euo pipefail
 
 if [ $# -lt 1 ]; then
@@ -19,7 +21,7 @@ GATEWAY="${2:-sys-nftgw}"
 UPSTREAM="${3:-sys-firewall}"
 TEMPLATE="debian-13-nftgw"
 REPO_DIR="${REPO_DIR:-/home/user/nftgw}"
-RPM_GLOB="${REPO_DIR}/qubes-builderv2/artifacts/templates/rpm/qubes-template-${TEMPLATE}-*.noarch.rpm"
+RPM_GLOB="${RPM_GLOB:-${REPO_DIR}/qubes-builderv2/artifacts/templates/rpm/qubes-template-${TEMPLATE}-*.noarch.rpm}"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT

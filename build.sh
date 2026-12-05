@@ -16,6 +16,8 @@
 #   ENGINE=podman|docker   container engine (default podman)
 #   GO_IMAGE=IMAGE         container used to compile nftgw when go isn't installed
 #                          (default docker.io/library/golang:1.24)
+#   BUILDER_CONF=FILE      qubes-builderv2 config to use instead of builder.yml
+#                          (CI uses a copy with the docker executor)
 #   FORCE=1                build even if the free-space check fails
 #   CONTAINER_STORAGE=DIR  where root's podman storage goes when / is too small
 #                          (default /home/containers-root; bind-mounted over
@@ -24,7 +26,7 @@ set -euo pipefail
 
 TOP="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 QB="${TOP}/qubes-builderv2"
-CONF="${TOP}/builder.yml"
+CONF="${BUILDER_CONF:-${TOP}/builder.yml}"
 TEMPLATE="debian-13-nftgw"
 GO_IMAGE="${GO_IMAGE:-docker.io/library/golang:1.24}"
 ENGINE="${ENGINE:-podman}"
@@ -37,7 +39,7 @@ NEED_GB=30
 
 if [ "${ENGINE}" = podman ] && [ "$(id -u)" -ne 0 ]; then
     echo "Re-running as root (template builds need root podman)..."
-    exec sudo env ENGINE="${ENGINE}" FORCE="${FORCE:-0}" \
+    exec sudo env ENGINE="${ENGINE}" FORCE="${FORCE:-0}" BUILDER_CONF="${BUILDER_CONF:-}" \
         GO_IMAGE="${GO_IMAGE}" CONTAINER_STORAGE="${CONTAINER_STORAGE}" "$0" "$@"
 fi
 
