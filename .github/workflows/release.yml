@@ -30,7 +30,7 @@ jobs:
       id-token: write       # build provenance attestation
       attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The builder copies the 20G root.img into the container fully allocated
       # (docker cp drops sparseness): we need ~30G free. A stock runner has ~20G.
@@ -52,7 +52,7 @@ jobs:
             python3-packaging python3-pathspec python3-setuptools python3-yaml \
             file rpm
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: src/go.mod
           cache-dependency-path: src/go.sum
@@ -95,12 +95,12 @@ jobs:
           echo "file=$(basename -- ./*.rpm)" >> "$GITHUB_OUTPUT"
 
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: dist/*.rpm
 
       - name: Upload workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.TEMPLATE }}-rpm
           path: dist/
