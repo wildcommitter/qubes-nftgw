@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "policy": "drop",
+  "log_policy": true,
+  "rules": [
+    { "id": "0000d501", "enabled": true,  "action": "accept", "src": "", "dst": "10.139.1.1, 10.139.1.2", "proto": "udp",  "ports": "53",     "log": false, "comment": "DNS (Qubes resolvers)" },
+    { "id": "0000d502", "enabled": true,  "action": "accept", "src": "", "dst": "10.139.1.1, 10.139.1.2", "proto": "tcp",  "ports": "53",     "log": false, "comment": "DNS over TCP" },
+    { "id": "0000ec01", "enabled": true,  "action": "accept", "src": "", "dst": "",                       "proto": "icmp", "ports": "",       "log": false, "comment": "ping" },
+    { "id": "0000eb01", "enabled": false, "action": "accept", "src": "", "dst": "",                       "proto": "tcp",  "ports": "80,443", "log": false, "comment": "web (enable to allow)" }
+  ]
+}

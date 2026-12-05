@@ -1,0 +1,66 @@
+# qubes-builderv2 config for the "debian-13-nftgw" template:
+# Debian 13 (trixie), minimal NAT gateway (ProxyVM) whose forwarded traffic is
+# filtered by nftables rules managed with the nftgw TUI.
+#
+# Use it from the qubes-builderv2 checkout:
+#   ./qb --builder-conf ../builder.yml -t debian-13-nftgw template all
+# (build.sh does this for you, after it compiles nftgw and adds the flavor to builder-debian.)
+
+git:
+  baseurl: https://github.com
+  prefix: QubesOS/qubes-
+  branch: main
+  maintainers:
+    # marmarek
+    - '0064428F455451B3EBE78A7F063938BA42CFA724'
+    # simon
+    - '274E12AB03F2FE293765FC06DA0434BC706E1FCF'
+
+backend-vmm: xen
+debug: false
+verbose: true
+qubes-release: r4.3
+timeout: 21600
+
+# Take the Qubes agent packages from deb.qubes-os.org, so that no Qubes
+# component has to be compiled from source.
+use-qubes-repo:
+  version: '4.3'
+  testing: false
+
+template-root-size: "20G"
+
+templates:
+  - debian-13-nftgw:
+      dist: trixie
+      flavor: nftgw
+      options:
+        - minimal
+        - no-recommends
+
+components:
+  # Template scripts only. The "nftgw" flavor (../flavor/nftgw) is copied into
+  # artifacts/sources/builder-debian/template_debian/nftgw by build.sh.
+  # skip-git-fetch (the default) keeps that copy.
+  - builder-debian:
+      packages: False
+
+skip-git-fetch: true
+
+executor:
+  type: podman
+  options:
+    image: "qubes-builder-fedora:latest"
+# Alternative: build in a disposable qube (see the qubes-builderv2 README, "Qubes executor"):
+#executor:
+#  type: qubes
+#  options:
+#    dispvm: "qubes-builder-dvm"
+
+stages:
+  - fetch
+  - prep
+  - build
+  # Only sign/publish if you've set up sign-key / repository-publish:
+  # - sign
+  # - publish

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Gateway Firewall (nftgw)
+Comment=Edit the firewall for qubes that use this qube as their netvm
+Exec=/usr/bin/nftgw open
+Icon=/usr/share/nftgw/icons/nftgw-live.svg
+Terminal=false
+Categories=System;Network;Security;

@@ -1,0 +1,21 @@
+[Unit]
+Description=nftgw: firewall for traffic forwarded on behalf of downstream qubes
+Documentation=man:nft(8)
+# Only meaningful in a qube that provides network (qvm-prefs provides_network True)
+ConditionPathExists=/var/run/qubes-service/qubes-network
+# bind-dirs restores /etc/nftgw/rules.json; load before the uplink and
+# downstream networking come up so nothing is forwarded unfiltered.
+After=qubes-bind-dirs.service qubes-iptables.service
+Before=network-pre.target qubes-network.service qubes-network-uplink.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# --boot: if rules.json is broken, load a DNS-only lockdown ruleset and fail the unit
+ExecStart=/usr/bin/nftgw apply --boot
+ExecReload=/usr/bin/nftgw apply
+# No ExecStop: stopping the unit must not open the gateway. Use 'nftgw off'.
+
+[Install]
+WantedBy=multi-user.target

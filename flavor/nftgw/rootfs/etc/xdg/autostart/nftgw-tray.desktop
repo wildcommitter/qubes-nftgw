@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=nftgw tray icon
+Comment=Gateway firewall status; click to open the nftgw editor
+# Exits straight away in qubes that don't provide network.
+Exec=/usr/bin/nftgw tray
+Icon=/usr/share/nftgw/icons/nftgw-live.svg
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

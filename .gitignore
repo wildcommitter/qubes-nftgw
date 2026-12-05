@@ -1,0 +1,5 @@
+# The builder checkout (cloned by build.sh) and its build artifacts
+/qubes-builderv2/
+# Compiled by build.sh from src/
+/flavor/nftgw/rootfs/usr/bin/nftgw
+/src/nftgw-bin
